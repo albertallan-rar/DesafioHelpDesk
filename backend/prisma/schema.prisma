@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum userRoles {
+  ADMIN
+  TECHNICAL
+  USER
+}
+
+enum calledStatus {
+  OPEN
+  IN_SERVICE
+  CLOSED
+}
+
+enum weekDay {
+  SUNDAY
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+}
+
+model User {
+  id          String   @id @default(uuid())
+  name        String
+  email       String   @unique
+  password    String
+  role        userRoles   @default(USER)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  calleds      Called[] @relation("CustomerCalleds")
+  assignedCalleds Called[] @relation("TechnicalCalleds")
+  authSessions AuthSession[]
+  technicalAvailabilities TechnicalAvailability[]
+
+  @@map("users")
+}
+
+model Called {
+  id              String       @id @default(uuid())
+  title           String
+  description     String
+  serviceCategory String
+  status          calledStatus @default(OPEN)
+  userId          String
+  serviceId       String?
+  technicalId     String?
+  basePrice       Decimal?     @db.Decimal(10, 2)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  user      User     @relation("CustomerCalleds", fields: [userId], references: [id], onDelete: Cascade)
+  technical User?   @relation("TechnicalCalleds", fields: [technicalId], references: [id], onDelete: SetNull)
+  service   Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  additionalServices CalledAdditionalService[]
+
+  @@index([userId, createdAt])
+  @@index([technicalId])
+  @@index([serviceId])
+  @@map("calleds")
+}
+
+model CalledAdditionalService {
+  id          String   @id @default(uuid())
+  calledId    String
+  title       String
+  description String?
+  price       Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  called Called @relation(fields: [calledId], references: [id], onDelete: Cascade)
+
+  @@index([calledId])
+  @@map("called_additional_services")
+}
+
+model AuthSession {
+  id               String    @id @default(uuid())
+  userId           String
+  refreshTokenHash String
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+model TechnicalAvailability {
+  id          String  @id @default(uuid())
+  technicalId String
+  weekDay     weekDay
+  startMinute Int
+  endMinute   Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  technical User @relation(fields: [technicalId], references: [id], onDelete: Cascade)
+
+  @@unique([technicalId, weekDay, startMinute, endMinute])
+  @@index([technicalId, weekDay])
+  @@map("technical_availabilities")
+}
+
+model Service {
+  id        String   @id @default(uuid())
+  title     String
+  price     Decimal  @db.Decimal(10, 2)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  calleds   Called[]
+
+  @@index([active])
+  @@map("services")
+}

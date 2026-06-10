@@ -1,0 +1,2 @@
+-- RenameIndex
+ALTER INDEX "technical_availabilities_technicalId_weekDay_startMinute_endMin" RENAME TO "technical_availabilities_technicalId_weekDay_startMinute_en_key";
